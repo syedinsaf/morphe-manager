@@ -2,6 +2,9 @@ name: Build pull request
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/delete-downloaded-apk
   pull_request:
     branches:
       - dev
@@ -22,14 +25,17 @@ jobs:
       # here and fall back to an unsigned debug build instead of a signed release.
       - name: Determine if PR is from a fork
         id: fork_check
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
         run: |
-          if [ "${{ github.event_name }}" = "pull_request" ] \
-             && [ "${{ github.event.pull_request.head.repo.fork }}" = "true" ]; then
+          if { [ "${{ github.event_name }}" = "pull_request" ] \
+             && [ "${{ github.event.pull_request.head.repo.fork }}" = "true" ]; } \
+             || [ -z "$KEYSTORE_B64" ]; then
             echo "is_fork=true" >> "$GITHUB_OUTPUT"
             echo "gradle_task=assembleDebug" >> "$GITHUB_OUTPUT"
             echo "apk_dir=app/build/outputs/apk/debug" >> "$GITHUB_OUTPUT"
             echo "apk_suffix=-debug" >> "$GITHUB_OUTPUT"
-            echo "PR from fork detected: building unsigned debug APK"
+            echo "Building unsigned debug APK (fork PR or missing KEYSTORE_B64)"
           else
             echo "is_fork=false" >> "$GITHUB_OUTPUT"
             echo "gradle_task=assembleRelease" >> "$GITHUB_OUTPUT"
