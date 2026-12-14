@@ -46,6 +46,7 @@ import app.morphe.patcher.apk.SplitArchive
 import app.morphe.patcher.patch.AppTarget
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.StateFlow
+import java.io.File
 
 /** Free storage below which patching is warned against before it starts. */
 const val LOW_DISK_SPACE_THRESHOLD_BYTES = 1_000_000_000L
@@ -166,7 +167,7 @@ class PatchFlow(
 
     /** The APK the user went to the browser for, taken once it is saved as if it had been picked. */
     val downloadedApk = DownloadedApkLookup(downloadedApkFinder) { apk ->
-        handleApkSelection(Uri.fromFile(apk.file))
+        handleApkSelection(Uri.fromFile(apk.file), downloadedSourceFile = apk.file)
     }
 
     /** Starts the patcher on a run once it is set up. */
@@ -614,7 +615,9 @@ class PatchFlow(
     /**
      * Handle APK file selection.
      */
-    fun handleApkSelection(uri: Uri?) {
+    fun handleApkSelection(uri: Uri?) = handleApkSelection(uri, downloadedSourceFile = null)
+
+    private fun handleApkSelection(uri: Uri?, downloadedSourceFile: File?) {
         // Nothing picked leaves the run at the dialog the picker was opened from, if any is left
         if (uri == null) {
             if (dialogs.entries.all { it is HomeDialog.AppInfo }) endRun()
@@ -625,18 +628,22 @@ class PatchFlow(
             try {
                 when (val result = apks.load(uri)) {
                     is ApkLoadResult.Success -> {
-                        pickedApk = result
+                        val trackedDownload = downloadedSourceFile?.takeIf {
+                            session?.matchesRequiredApk(result.app) == true
+                        }
+                        val selectedApp = result.app.copy(downloadedSourceFile = trackedDownload)
+                        pickedApk = result.copy(app = selectedApp)
                         // A run for any app is named by the section it started from until the file
                         // says which app it is, as the installed app picker names it by its label
                         session = session?.let { current ->
                             if (current.packageName == null) {
-                                current.copy(appName = appNameFor(result.app.packageName))
+                                current.copy(appName = appNameFor(selectedApp.packageName))
                             } else current
                         }
                         // Picked in place of the one held for a warning, which it takes the run over from
                         heldApp?.discard()
                         heldApp = null
-                        processSelectedApp(result.app, apkCertificates = result.certificates)
+                        processSelectedApp(selectedApp, apkCertificates = result.certificates)
                     }
                     is ApkLoadResult.Unreadable -> messages.show(R.string.home_invalid_apk_unreadable)
                     is ApkLoadResult.NotAnApk -> messages.show(R.string.home_invalid_apk_not_an_apk)
@@ -1335,5 +1342,26 @@ class PatchFlow(
 /** Deletes the file of a picked APK that was copied for the run alone. */
 private fun SelectedApp.discard() {
     if (this is SelectedApp.Local && temporary) file.delete()
+}
+
+/**
+ * Whether [app] matches the package and version this session asked the user to download.
+ * Only downloads passing this check are offered for one-tap deletion once patching finishes,
+ * keeping unrelated APKs in the Downloads folder untouched.
+ */
+internal fun PatchFlowSession.matchesRequiredApk(app: SelectedApp.Local): Boolean {
+    val expectedPackage = packageName ?: return false
+    if (app.packageName != expectedPackage) return false
+
+    val scopedTargets = bundleUid?.let { uid -> compatibleVersions.filter { it.bundleUid == uid } }
+        ?: compatibleVersions
+    val version = requestedVersion ?: return scopedTargets.patchableAt(app.version, app.versionCode)
+
+    val matchingTargets = scopedTargets.filter { it.target.version == version }
+    return if (matchingTargets.isNotEmpty()) {
+        matchingTargets.any { it.target.supports(app.version, app.versionCode) }
+    } else {
+        app.version == version
+    }
 }
 

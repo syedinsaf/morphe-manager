@@ -1,4 +1,4 @@
-﻿<resources>
+<resources>
     <!-- Home Screen -->
     <string name="home_other_apps">Other apps</string>
     <string name="home_other_apps_action">Select other apps</string>
@@ -695,6 +695,10 @@ For the best results, this app recommends patching a &lt;b&gt;full APK&lt;/b&gt;
     <string name="patcher_failed_title">Oops! Something went wrong</string>
     <string name="patcher_failed_dialog_title">Patching failed</string>
     <string name="patcher_error_details">Error details</string>
+    <string name="patcher_downloaded_apk_banner">The downloaded APK is still in your Downloads folder (%s)</string>
+    <string name="patcher_delete_downloaded_apk">Delete downloaded APK</string>
+    <string name="patcher_downloaded_apk_deleted">Downloaded APK deleted</string>
+    <string name="patcher_downloaded_apk_delete_failed">Could not delete the downloaded APK</string>
     <string name="patcher_report_title">Patching report</string>
     <string name="patcher_report_warnings">Warnings</string>
     <string name="patcher_report_no_warnings">No warnings</string>

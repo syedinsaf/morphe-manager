@@ -27,7 +27,13 @@ sealed interface SelectedApp : Parcelable {
         val file: File,
         val temporary: Boolean,
         val resolved: Boolean = true,
-        val fromInstalledDevice: Boolean = false
+        val fromInstalledDevice: Boolean = false,
+        /**
+         * Original browser-downloaded file in the public Downloads folder when auto-detected and
+         * matched to the run's required version. Kept separate from [file] (the private copy) so
+         * the result screen can offer one-tap deletion without risking unrelated files.
+         */
+        val downloadedSourceFile: File? = null
     ) : SelectedApp
 
     @Parcelize

@@ -170,8 +170,18 @@ class PatcherViewModel(
         private set
 
     private val selectedApp = input.selectedApp
+    private val downloadedSourceFile = (selectedApp as? SelectedApp.Local)?.downloadedSourceFile
     val packageName = selectedApp.packageName
     val version = selectedApp.version
+
+    /**
+     * Size in bytes of the matching APK left in the public Downloads folder once patching ends, or
+     * null when none was tracked or it has been removed.
+     */
+    var downloadedApkBytes by mutableStateOf<Long?>(null)
+        private set
+
+    private var isDeletingDownloadedApk = false
 
     // Read once at most, by the preflight check that comes first while a temporary input still
     // exists, as it is gone by the time the finished run asks again
@@ -624,6 +634,36 @@ class PatcherViewModel(
         showSuccessScreen = progress.getBoolean(KEY_SUCCESS_SCREEN)
         isPatching = false
         if (_patcherSucceeded.value == true) viewModelScope.launch { patchedApp() }
+        refreshDownloadedApkBytes()
+    }
+
+    private fun refreshDownloadedApkBytes() {
+        val file = downloadedSourceFile ?: return
+        viewModelScope.launch {
+            downloadedApkBytes = withContext(Dispatchers.IO) {
+                file.takeIf { it.isFile }?.length()?.takeIf { it > 0L }
+            }
+        }
+    }
+
+    /** Deletes the auto-detected browser download from the Downloads folder after confirmation by banner tap. */
+    fun deleteDownloadedApk() {
+        val file = downloadedSourceFile ?: return
+        if (isDeletingDownloadedApk) return
+        isDeletingDownloadedApk = true
+        viewModelScope.launch {
+            val deleted = withContext(Dispatchers.IO) {
+                runCatching { !file.exists() || file.delete() }.getOrDefault(false)
+            }
+            isDeletingDownloadedApk = false
+            if (deleted) {
+                downloadedApkBytes = null
+                messages.show(R.string.patcher_downloaded_apk_deleted)
+            } else {
+                refreshDownloadedApkBytes()
+                messages.show(R.string.patcher_downloaded_apk_delete_failed)
+            }
+        }
     }
 
     /**
@@ -1032,6 +1072,7 @@ class PatcherViewModel(
                                     isPatching = false
                                     runReport = patchRun.report()
                                     _patcherSucceeded.value = true
+                                    refreshDownloadedApkBytes()
                                     scheduleSuccessScreen()
                                     scheduleAutoInstallIfNeeded()
                                 }
@@ -1045,6 +1086,7 @@ class PatcherViewModel(
                         isPatching = false
                         runReport = patchRun.report()
                         _patcherSucceeded.value = false
+                        refreshDownloadedApkBytes()
                         showSuccessScreen = true
                         _patchingFailedChannel.trySend(Unit)
                     }

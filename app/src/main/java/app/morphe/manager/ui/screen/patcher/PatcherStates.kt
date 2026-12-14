@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -42,6 +43,7 @@ import app.morphe.manager.ui.screen.home.mark
 import app.morphe.manager.ui.viewmodel.InstallViewModel.InstallState
 import app.morphe.patcher.patch.FormFactor
 import app.morphe.manager.ui.viewmodel.labelRes
+import app.morphe.manager.util.formatBytes
 import app.morphe.manager.util.withVersionPrefix
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.*
@@ -232,6 +234,8 @@ fun PatchingSuccess(
     onReportClick: () -> Unit = {},
     foreignFormFactor: FormFactor? = null,
     onConfigureAppLinks: (() -> Unit)? = null,
+    downloadedApkBytes: Long? = null,
+    onDeleteDownloadedApk: (() -> Unit)? = null,
     onHomeClick: () -> Unit,
     onSaveClick: () -> Unit,
     onShareClick: () -> Unit,
@@ -281,6 +285,10 @@ fun PatchingSuccess(
                 icon = MaterialSymbols.Rounded.Link_off,
                 action = onConfigureAppLinks?.let { NoticeAction(stringResource(R.string.app_links_fix), it) }
             )
+            DownloadedApkNotice(
+                downloadedApkBytes = downloadedApkBytes,
+                onDeleteDownloadedApk = onDeleteDownloadedApk
+            )
         },
         actions = {
             InstallActions(
@@ -326,6 +334,8 @@ fun PatchingFailed(
     warningCount: Int? = null,
     onReportClick: () -> Unit = {},
     onChangePatchesClick: (() -> Unit)? = null,
+    downloadedApkBytes: Long? = null,
+    onDeleteDownloadedApk: (() -> Unit)? = null,
     onGamesClick: (() -> Unit)? = null
 ) {
     ResultScreen(
@@ -345,6 +355,10 @@ fun PatchingFailed(
                 icon = MaterialSymbols.Rounded.Error,
                 maxLines = ERROR_NOTICE_LINES,
                 action = NoticeAction(stringResource(R.string.patcher_error_details), onErrorClick)
+            )
+            DownloadedApkNotice(
+                downloadedApkBytes = downloadedApkBytes,
+                onDeleteDownloadedApk = onDeleteDownloadedApk
             )
         },
         // A run is often failed by one patch, and going back to the selection drops it without
@@ -726,6 +740,27 @@ private fun ResultSummary(summary: PatchedAppSummary, warningCount: Int?, onRepo
             )
         }
     }
+}
+
+/**
+ * One-tap cleanup banner for a browser-downloaded APK in the public Downloads folder that matched
+ * the run's required version. Kept until deleted so the user can reclaim storage on either outcome.
+ */
+@Composable
+private fun DownloadedApkNotice(
+    downloadedApkBytes: Long?,
+    onDeleteDownloadedApk: (() -> Unit)?
+) {
+    val context = LocalContext.current
+    val bannerText = downloadedApkBytes
+        ?.takeIf { onDeleteDownloadedApk != null }
+        ?.let { bytes -> stringResource(R.string.patcher_downloaded_apk_banner, context.formatBytes(bytes)) }
+    ResultNotice(
+        text = bannerText,
+        tone = SemanticTone.Neutral,
+        icon = MaterialSymbols.Rounded.Delete,
+        action = onDeleteDownloadedApk?.let { NoticeAction(stringResource(R.string.patcher_delete_downloaded_apk), it) }
+    )
 }
 
 /** A [Notice] explaining the result, easing in and out as [text] comes and goes. */

@@ -475,6 +475,8 @@ private fun PatcherScreenContent(
                         onReportClick = { showReport = true },
                         foreignFormFactor = foreignFormFactor,
                         onConfigureAppLinks = { showAppLinksDialog = true }.takeIf { linksOpenInBrowser },
+                        downloadedApkBytes = patcherViewModel.downloadedApkBytes,
+                        onDeleteDownloadedApk = patcherViewModel::deleteDownloadedApk,
                         onHomeClick = onBackClick,
                         onSaveClick = {
                             if (!isSaving) {
@@ -504,6 +506,8 @@ private fun PatcherScreenContent(
                         onReportClick = { showReport = true },
                         // Simple mode keeps no selection of its own to return to
                         onChangePatchesClick = onChangePatches.takeIf { useExpertMode },
+                        downloadedApkBytes = patcherViewModel.downloadedApkBytes,
+                        onDeleteDownloadedApk = patcherViewModel::deleteDownloadedApk,
                         onGamesClick = onOpenGames
                     )
                 }
