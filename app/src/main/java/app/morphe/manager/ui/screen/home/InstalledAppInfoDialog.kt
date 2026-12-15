@@ -912,7 +912,7 @@ private fun InstalledAppBanners(
                 title = stringResource(R.string.home_app_info_downloaded_apk_banner_title),
                 description = stringResource(R.string.patcher_downloaded_apk_banner, context.formatBytes(shownBytes)),
                 action = ActionItem(
-                    text = stringResource(R.string.delete),
+                    text = stringResource(R.string.patcher_delete_downloaded_apk),
                     icon = MaterialSymbols.Rounded.Delete,
                     onClick = viewModel::deleteDownloadedApk
                 ),
