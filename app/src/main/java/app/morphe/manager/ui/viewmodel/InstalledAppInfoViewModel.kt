@@ -25,6 +25,9 @@ import app.morphe.manager.data.room.apps.installed.InstalledApp
 import app.morphe.manager.domain.apk.InstalledPatchState
 import app.morphe.manager.domain.apk.LocalApkSources
 import app.morphe.manager.domain.apk.canRemoveTrackedRecord
+import app.morphe.manager.domain.apk.clearPendingDownloadedApk
+import app.morphe.manager.domain.apk.deleteDownloadedApkFile
+import app.morphe.manager.domain.apk.findPendingDownloadedApk
 import app.morphe.manager.domain.bundles.AppVersionCatalog
 import app.morphe.manager.domain.bundles.supportedFor
 import app.morphe.manager.domain.installer.InstallerManager
@@ -147,6 +150,13 @@ class InstalledAppInfoViewModel(
 
     /** Packages whose unverified links banner the user turned down. */
     val ignoredAppLinksPackages = prefs.ignoredAppLinksPackages.flow
+
+    /** Size in bytes of a browser-downloaded APK still sitting in Downloads for this app, or null. */
+    var downloadedApkBytes: Long? by mutableStateOf(null)
+        private set
+
+    private var downloadedApkFile: File? = null
+    private var isDeletingDownloadedApk = false
 
     /**
      * Whether removing this record is what takes the original APK archive with it, which is not
@@ -394,6 +404,50 @@ class InstalledAppInfoViewModel(
             ?: (rootInstaller.isDeviceRooted() && rootInstaller.isAppMounted(app.currentPackageName))
 
         appLinksStatus = installedInfo?.let { appLinksManager.getStatus(app.currentPackageName) }
+        refreshDownloadedApk(app.originalPackageName)
+    }
+
+    /** Re-checks whether the downloaded APK for this app is still in Downloads. */
+    fun refreshDownloadedApk() {
+        refreshDownloadedApk(installedApp?.originalPackageName ?: packageName)
+    }
+
+    private fun refreshDownloadedApk(lookupPackage: String) {
+        viewModelScope.launch {
+            val file = prefs.findPendingDownloadedApk(lookupPackage)
+            downloadedApkFile = file
+            downloadedApkBytes = file?.length()
+        }
+    }
+
+    /** Deletes the downloaded APK from the Downloads folder and clears the app info reminder. */
+    fun deleteDownloadedApk() {
+        val file = downloadedApkFile ?: return
+        if (isDeletingDownloadedApk) return
+        val lookupPackage = installedApp?.originalPackageName ?: packageName
+        isDeletingDownloadedApk = true
+        viewModelScope.launch {
+            val deleted = deleteDownloadedApkFile(lookupPackage, file, prefs)
+            isDeletingDownloadedApk = false
+            if (deleted) {
+                downloadedApkFile = null
+                downloadedApkBytes = null
+                messages.show(R.string.patcher_downloaded_apk_deleted)
+            } else {
+                refreshDownloadedApk(lookupPackage)
+                messages.show(R.string.patcher_downloaded_apk_delete_failed)
+            }
+        }
+    }
+
+    /** Hides the downloaded APK cleanup reminder without deleting the file. */
+    fun dismissDownloadedApkBanner() {
+        val lookupPackage = installedApp?.originalPackageName ?: packageName
+        downloadedApkFile = null
+        downloadedApkBytes = null
+        viewModelScope.launch {
+            prefs.clearPendingDownloadedApk(lookupPackage)
+        }
     }
 
     // Listing the native libraries walks the whole APK, which for the largest apps would hold the

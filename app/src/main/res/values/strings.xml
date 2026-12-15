@@ -350,6 +350,8 @@
     <string name="home_file_picker_prompt_app_title">Select the %s APK</string>
     <string name="home_file_picker_prompt_where">Browsers usually save it to the Download folder</string>
     <string name="home_file_picker_prompt_open_apk">Open APK file</string>
+    <string name="home_file_picker_prompt_storage_permission">Allow All files access to pick up downloads and clean them up automatically</string>
+    <string name="home_file_picker_prompt_storage_permission_action">Allow access</string>
     <string name="home_recommended_version">Recommended version</string>
     <string name="home_selected_version">Selected version</string>
     <string name="home_select_apk_title">Select APK</string>
@@ -621,6 +623,7 @@ For the best results, this app recommends patching a &lt;b&gt;full APK&lt;/b&gt;
     <string name="app_links_change_failed">Failed to change app links</string>
     <string name="app_links_all_verified">All supported links are configured to open in this app</string>
     <string name="app_links_fix">Fix links</string>
+    <string name="home_app_info_downloaded_apk_banner_title">Downloaded APK in Downloads</string>
     <string name="app_links_allow_shizuku">Allow Shizuku access</string>
     <string name="app_links_shizuku_permission_hint">Allow Morphe to use Shizuku to turn these links on for you</string>
     <string name="app_links_shizuku_not_running_hint">Start Shizuku to let Morphe turn these links on for you</string>

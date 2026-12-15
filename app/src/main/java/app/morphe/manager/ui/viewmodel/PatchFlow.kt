@@ -628,7 +628,8 @@ class PatchFlow(
             try {
                 when (val result = apks.load(uri)) {
                     is ApkLoadResult.Success -> {
-                        val trackedDownload = downloadedSourceFile?.takeIf {
+                        val sourceFile = downloadedSourceFile ?: apks.resolveDownloadsFile(uri)
+                        val trackedDownload = sourceFile?.takeIf {
                             session?.matchesRequiredApk(result.app) == true
                         }
                         val selectedApp = result.app.copy(downloadedSourceFile = trackedDownload)

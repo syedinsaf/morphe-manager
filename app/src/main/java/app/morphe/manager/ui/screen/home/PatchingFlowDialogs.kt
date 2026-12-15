@@ -6,6 +6,7 @@
 package app.morphe.manager.ui.screen.home
 
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
@@ -18,8 +19,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -41,6 +45,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.morphe.manager.R
+import app.morphe.manager.data.platform.Filesystem
 import app.morphe.manager.domain.apk.InstalledApkInfo
 import app.morphe.manager.domain.apk.SavedApkInfo
 import app.morphe.manager.domain.bundles.*
@@ -53,10 +58,12 @@ import app.morphe.manager.util.copyableVersion
 import app.morphe.manager.util.getRelativeTimeString
 import app.morphe.manager.util.htmlAnnotatedString
 import app.morphe.manager.util.shortFingerprint
+import app.morphe.manager.util.tryLaunch
 import app.morphe.manager.util.withVersionPrefix
 import app.morphe.patcher.patch.AppTarget
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.*
+import org.koin.compose.koinInject
 
 /**
  * Dialog 1: Initial "Do you have the APK?" dialog.
@@ -322,10 +329,20 @@ internal fun DialogHostScope.FilePickerPromptDialog(
     onUseInstalledApp: (() -> Unit)?,
     downloadedApk: DownloadedApkLookup
 ) {
+    val fs: Filesystem = koinInject()
+    var hasStoragePermission by remember { mutableStateOf(fs.hasStoragePermission()) }
+    val (permissionContract, permissionName) = remember { fs.permissionContract() }
+    val permissionLauncher = rememberLauncherForActivityResult(contract = permissionContract) { granted ->
+        hasStoragePermission = granted || fs.hasStoragePermission()
+    }
+
     // Only while the app is in front: the prompt waits behind the browser while the file downloads
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(downloadedApk, lifecycle) {
-        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { downloadedApk.watch() }
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            hasStoragePermission = fs.hasStoragePermission()
+            downloadedApk.watch()
+        }
     }
 
     if (onUseInstalledApp == null) {
@@ -345,7 +362,20 @@ internal fun DialogHostScope.FilePickerPromptDialog(
                     layout = DialogButtonLayout.Vertical
                 )
             }
-        )
+        ) {
+            if (!hasStoragePermission) {
+                Notice(
+                    text = stringResource(R.string.home_file_picker_prompt_storage_permission),
+                    tone = SemanticTone.Primary,
+                    density = NoticeDensity.Compact,
+                    icon = MaterialSymbols.Rounded.Folder_open,
+                    action = NoticeAction(
+                        text = stringResource(R.string.home_file_picker_prompt_storage_permission_action),
+                        onClick = { permissionLauncher.tryLaunch(permissionName) }
+                    )
+                )
+            }
+        }
         return
     }
 

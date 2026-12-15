@@ -188,6 +188,7 @@ fun DialogHostScope.InstalledAppInfoDialog(
     // The link selection can also change on a system screen, which is left by coming back here
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refreshAppLinks()
+        viewModel.refreshDownloadedApk()
     }
     val changelogRequest = remember { mutableStateOf<AppChangelogRequest?>(null) }
     val showMountWarningDialog = remember { mutableStateOf(false) }
@@ -893,6 +894,33 @@ private fun InstalledAppBanners(
                         text = stringResource(R.string.ignore),
                         icon = MaterialSymbols.Rounded.Visibility_off,
                         onClick = viewModel::ignoreAppLinks
+                    )
+                )
+            )
+        }
+        val downloadedApkBytes = viewModel.downloadedApkBytes
+        val context = LocalContext.current
+        BannerSlot(
+            visible = downloadedApkBytes != null,
+            entered = entered,
+            staggerIndex = staggerIndex
+        ) {
+            var shownBytes by remember { mutableLongStateOf(downloadedApkBytes ?: 0L) }
+            if (downloadedApkBytes != null) shownBytes = downloadedApkBytes
+            WarningBanner(
+                icon = MaterialSymbols.Rounded.Delete,
+                title = stringResource(R.string.home_app_info_downloaded_apk_banner_title),
+                description = stringResource(R.string.patcher_downloaded_apk_banner, context.formatBytes(shownBytes)),
+                action = ActionItem(
+                    text = stringResource(R.string.delete),
+                    icon = MaterialSymbols.Rounded.Delete,
+                    onClick = viewModel::deleteDownloadedApk
+                ),
+                secondaryActions = listOf(
+                    ActionItem(
+                        text = stringResource(R.string.ignore),
+                        icon = MaterialSymbols.Rounded.Visibility_off,
+                        onClick = viewModel::dismissDownloadedApkBanner
                     )
                 )
             )

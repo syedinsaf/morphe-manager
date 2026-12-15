@@ -33,6 +33,8 @@ import androidx.work.WorkManager
 import app.morphe.manager.R
 import app.morphe.manager.data.platform.Filesystem
 import app.morphe.manager.data.room.apps.installed.InstallType
+import app.morphe.manager.domain.apk.deleteDownloadedApkFile
+import app.morphe.manager.domain.apk.recordPendingDownloadedApk
 import app.morphe.manager.domain.installer.InstallerManager
 import app.morphe.manager.domain.links.AppLinksManager
 import app.morphe.manager.domain.links.AppLinksStatus
@@ -637,24 +639,26 @@ class PatcherViewModel(
         refreshDownloadedApkBytes()
     }
 
-    private fun refreshDownloadedApkBytes() {
+    private fun refreshDownloadedApkBytes(recordIfPresent: Boolean = false) {
         val file = downloadedSourceFile ?: return
         viewModelScope.launch {
-            downloadedApkBytes = withContext(Dispatchers.IO) {
+            val bytes = withContext(Dispatchers.IO) {
                 file.takeIf { it.isFile }?.length()?.takeIf { it > 0L }
+            }
+            downloadedApkBytes = bytes
+            if (bytes != null && recordIfPresent) {
+                prefs.recordPendingDownloadedApk(packageName, file)
             }
         }
     }
 
-    /** Deletes the auto-detected browser download from the Downloads folder after confirmation by banner tap. */
+    /** Deletes the auto-detected or Downloads-picked APK from the Downloads folder after confirmation by banner tap. */
     fun deleteDownloadedApk() {
         val file = downloadedSourceFile ?: return
         if (isDeletingDownloadedApk) return
         isDeletingDownloadedApk = true
         viewModelScope.launch {
-            val deleted = withContext(Dispatchers.IO) {
-                runCatching { !file.exists() || file.delete() }.getOrDefault(false)
-            }
+            val deleted = deleteDownloadedApkFile(packageName, file, prefs)
             isDeletingDownloadedApk = false
             if (deleted) {
                 downloadedApkBytes = null
@@ -1072,7 +1076,7 @@ class PatcherViewModel(
                                     isPatching = false
                                     runReport = patchRun.report()
                                     _patcherSucceeded.value = true
-                                    refreshDownloadedApkBytes()
+                                    refreshDownloadedApkBytes(recordIfPresent = true)
                                     scheduleSuccessScreen()
                                     scheduleAutoInstallIfNeeded()
                                 }
@@ -1086,7 +1090,7 @@ class PatcherViewModel(
                         isPatching = false
                         runReport = patchRun.report()
                         _patcherSucceeded.value = false
-                        refreshDownloadedApkBytes()
+                        refreshDownloadedApkBytes(recordIfPresent = true)
                         showSuccessScreen = true
                         _patchingFailedChannel.trySend(Unit)
                     }

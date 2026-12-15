@@ -10,6 +10,8 @@ import android.content.pm.PackageInfo
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.provider.OpenableColumns
 import android.util.Log
 import app.morphe.manager.data.platform.Filesystem
 import app.morphe.manager.domain.apk.InstalledApkInfo
@@ -28,6 +30,7 @@ import app.morphe.manager.util.LOG_TAG
 import app.morphe.manager.util.PM
 import app.morphe.manager.util.copyApkInto
 import app.morphe.manager.util.isSystemApp
+import app.morphe.manager.util.toFilePath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -129,6 +132,58 @@ class PatchFlowApks(
             Log.e(LOG_TAG, "Failed to load APK", e)
             ApkLoadResult.IoError
         }
+    }
+
+    /**
+     * Resolves [uri] to its backing file inside the public Downloads folder when storage permission
+     * allows deleting it directly, supporting both custom picker `file://` URIs and system picker
+     * `content://` URIs.
+     */
+    suspend fun resolveDownloadsFile(uri: Uri): File? = withContext(Dispatchers.IO) {
+        if (!filesystem.hasStoragePermission()) return@withContext null
+
+        @Suppress("DEPRECATION")
+        val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val downloadsRoot = runCatching { downloadsDir.canonicalPath }.getOrNull() ?: return@withContext null
+
+        val directCandidate = when (uri.scheme) {
+            "file" -> uri.path?.let(::File)
+            "content" -> {
+                val resolvedPath = uri.toFilePath()
+                if (resolvedPath.startsWith("/")) File(resolvedPath) else null
+            }
+            else -> null
+        }?.takeIf { it.isFile }
+
+        val candidate = directCandidate ?: resolveDownloadByMetadata(uri, downloadsDir)
+        val candidatePath = candidate?.let { runCatching { it.canonicalPath }.getOrNull() } ?: return@withContext null
+        candidate.takeIf { candidatePath.startsWith("$downloadsRoot${File.separator}") }
+    }
+
+    private fun resolveDownloadByMetadata(uri: Uri, downloadsDir: File): File? {
+        if (uri.scheme != "content") return null
+        val (name, size) = runCatching {
+            app.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val nameCol = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                val sizeCol = cursor.getColumnIndex(OpenableColumns.SIZE)
+                val displayName = if (nameCol != -1) cursor.getString(nameCol) else null
+                val fileSize = if (sizeCol != -1 && !cursor.isNull(sizeCol)) cursor.getLong(sizeCol) else -1L
+                displayName?.let { it to fileSize }
+            }
+        }.getOrNull() ?: return null
+
+        return downloadsDir.walkTopDown()
+            .maxDepth(3)
+            .firstOrNull { file ->
+                file.isFile && file.name == name && (size <= 0L || file.length() == size)
+            }
     }
 
     /**

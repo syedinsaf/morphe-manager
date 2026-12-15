@@ -208,6 +208,12 @@ class PreferencesManager(
     /** Packages whose unverified web links the user chose not to be warned about. Tied to the installs, so never exported. */
     val ignoredAppLinksPackages = stringSetPreference("ignored_app_links_packages", emptySet())
 
+    /**
+     * Browser-downloaded APK paths still in Downloads after a patch run (`"packageName\tpath"`),
+     * shown as a cleanup reminder on both the patcher result screen and the app info page. Never exported.
+     */
+    val pendingDownloadedApks = stringSetPreference("pending_downloaded_apks", emptySet())
+
     /** Packages of the third-party APK download helpers the user trusts to be offered. */
     val trustedApkDownloadHelpers = stringSetPreference("trusted_apk_download_helpers", emptySet())
 
