@@ -350,7 +350,7 @@
     <string name="home_file_picker_prompt_app_title">Select the %s APK</string>
     <string name="home_file_picker_prompt_where">Browsers usually save it to the Download folder</string>
     <string name="home_file_picker_prompt_open_apk">Open APK file</string>
-    <string name="home_file_picker_prompt_storage_permission">Allow All files access to pick up downloads and clean them up automatically</string>
+    <string name="home_file_picker_prompt_storage_permission">Allow All files access to pick up downloads automatically and let you delete the original APK after patching or installation</string>
     <string name="home_file_picker_prompt_storage_permission_action">Allow access</string>
     <string name="home_recommended_version">Recommended version</string>
     <string name="home_selected_version">Selected version</string>
