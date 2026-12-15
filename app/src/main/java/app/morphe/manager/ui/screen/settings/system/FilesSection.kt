@@ -5,6 +5,8 @@
 
 package app.morphe.manager.ui.screen.settings.system
 
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -20,7 +22,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.morphe.manager.R
+import app.morphe.manager.data.platform.Filesystem
 import app.morphe.manager.domain.manager.SigningKeyInfo
 import app.morphe.manager.ui.screen.home.OnboardingState
 import app.morphe.manager.ui.screen.home.TourTarget
@@ -35,8 +41,10 @@ import app.morphe.manager.util.KEYSTORE_MIMETYPE
 import app.morphe.manager.util.KEYSTORE_MIME_TYPES
 import app.morphe.manager.util.WILDCARD_MIMETYPE
 import app.morphe.manager.util.isAndroidTv
+import app.morphe.manager.util.openAllFilesAccessSettings
 import app.morphe.manager.util.rememberAdaptiveFilePicker
 import app.morphe.manager.util.rememberDocumentSaver
+import app.morphe.manager.util.tryLaunch
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.rounded.*
 import java.text.DateFormat
@@ -300,11 +308,40 @@ private fun OriginalApkItems(
     onOpenSubpage: (SettingsSubpage) -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val fs: Filesystem = koinInject()
+    var hasStoragePermission by remember { mutableStateOf(fs.hasStoragePermission()) }
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            hasStoragePermission = fs.hasStoragePermission()
+        }
+    }
+    val (permissionContract, permissionName) = remember { fs.permissionContract() }
+    val permissionLauncher = rememberLauncherForActivityResult(contract = permissionContract) { granted ->
+        hasStoragePermission = granted || fs.hasStoragePermission()
+    }
     val isTV = remember { context.isAndroidTv() }
     val useCustomFilePicker by settingsViewModel.prefs.useCustomFilePicker.getAsState()
     val trustedApkDownloadHelpers by settingsViewModel.prefs.trustedApkDownloadHelpers.getAsState()
     // Keeps the entry hidden until a helper is installed, so it never advertises a third-party app
     val apkDownloadHelpers = rememberApkDownloadHelpers(settingsViewModel)
+
+    SettingsSwitchItem(
+        checked = hasStoragePermission,
+        onToggle = {
+            if (!hasStoragePermission && Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                if (!permissionLauncher.tryLaunch(permissionName)) {
+                    context.openAllFilesAccessSettings()
+                }
+            } else {
+                // Android manages MANAGE_EXTERNAL_STORAGE (and revoking storage) in system settings
+                context.openAllFilesAccessSettings()
+            }
+        },
+        icon = MaterialSymbols.Rounded.Folder,
+        title = stringResource(R.string.settings_system_all_files_access),
+        subtitle = stringResource(R.string.settings_system_all_files_access_description)
+    )
 
     // TV always uses the custom picker regardless of this toggle, so hide it to avoid confusion
     if (!isTV) {

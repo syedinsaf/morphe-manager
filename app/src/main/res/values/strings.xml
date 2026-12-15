@@ -1456,6 +1456,8 @@ Details: %2$s"</string>
     <!-- Settings - System Tab - Custom file picker -->
     <string name="settings_system_custom_file_picker">Custom file picker</string>
     <string name="settings_system_custom_file_picker_description">Uses Morphe\'s built-in file picker instead of the system one</string>
+    <string name="settings_system_all_files_access">Allow All files access</string>
+    <string name="settings_system_all_files_access_description">Pick up browser downloads automatically and allow deleting the original APK from Downloads afterward</string>
 
     <!-- Settings - System Tab - APK download helper -->
     <string name="settings_system_apk_download_helper">APK download helper</string>
